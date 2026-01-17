@@ -1,0 +1,19 @@
+# Logs
+logs/*.log
+
+# Exports
+exports/*
+!exports/.gitkeep
+
+# Config (contains credentials)
+# includes/config.php
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
