@@ -68,7 +68,7 @@ define('SPAM_INTERVAL', 60);
 
 // Application Settings
 define('APP_NAME', 'SMS Panel');
-define('APP_VERSION', '1.1');
+define('APP_VERSION', '1.2');
 define('TIMEZONE', 'Europe/Moscow');
 
 date_default_timezone_set(TIMEZONE);
@@ -356,12 +356,19 @@ $allOk = !in_array(false, array_column($checks, 'ok'));
                     Your SMS Panel has been successfully installed.
                 </p>
                 
+                <div class="alert alert-info text-start">
+                    <strong><i class="bi bi-person-circle"></i> Default Login:</strong><br>
+                    Username: <code>admin</code><br>
+                    Password: <code>admin123</code><br>
+                    <small class="text-muted">Please change the password after first login!</small>
+                </div>
+                
                 <div class="alert alert-warning text-start">
                     <strong><i class="bi bi-exclamation-triangle"></i> Security:</strong><br>
                     Please delete <code>install.php</code> after installation.
                 </div>
                 
-                <a href="index.php" class="btn btn-success btn-lg">
+                <a href="login.php" class="btn btn-success btn-lg">
                     <i class="bi bi-box-arrow-in-right me-2"></i> Open SMS Panel
                 </a>
             </div>
@@ -369,7 +376,7 @@ $allOk = !in_array(false, array_column($checks, 'ok'));
         </div>
         
         <p class="text-center text-muted mt-3">
-            <small>SMS Panel v1.1 &copy; <?= date('Y') ?></small>
+            <small>SMS Panel v1.2 &copy; <?= date('Y') ?></small>
         </p>
     </div>
 </body>

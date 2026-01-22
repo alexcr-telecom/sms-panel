@@ -15,7 +15,7 @@ define('SPAM_INTERVAL', 60); // seconds between SMS to same number
 
 // Application Settings
 define('APP_NAME', 'SMS Panel');
-define('APP_VERSION', '1.1');
+define('APP_VERSION', '1.2');
 define('TIMEZONE', 'Europe/Moscow');
 
 date_default_timezone_set(TIMEZONE);
