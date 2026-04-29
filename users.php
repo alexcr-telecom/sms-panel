@@ -250,11 +250,11 @@ renderHeader(__('users'), 'users');
                                 <div class="col-md-6 col-lg-4 mb-2">
                                     <div class="border rounded p-2 port-item" data-gateway="<?= $gwId ?>">
                                         <div class="form-check">
-                                            <input type="checkbox" name="ports[]" value="<?= $port['id'] ?>" 
+                                            <input type="checkbox" name="ports[]" value="<?= $port['id'] ?>"
                                                    class="form-check-input port-check" id="port_<?= $port['id'] ?>"
                                                    data-gateway="<?= $gwId ?>" <?= $hasPerm ? 'checked' : '' ?>>
                                             <label class="form-check-label fw-bold" for="port_<?= $port['id'] ?>">
-                                                <?= __('port') ?> <?= $port['port_number'] ?>
+                                                <?= Auth::formatPortDisplay($port['port_number'], $gwData['type'] ?? 'openvox') ?>
                                             </label>
                                         </div>
                                         <div class="ms-4 mt-1 small">
@@ -299,7 +299,12 @@ renderHeader(__('users'), 'users');
 
 <script>
 function toggleAllPorts(gatewayId, checked) {
+    // Toggle the port checkbox
     document.querySelectorAll(`.port-check[data-gateway="${gatewayId}"]`).forEach(cb => {
+        cb.checked = checked;
+    });
+    // Also toggle all send/receive checkboxes within the same gateway
+    document.querySelectorAll(`.port-item[data-gateway="${gatewayId}"] input[type="checkbox"]`).forEach(cb => {
         cb.checked = checked;
     });
 }

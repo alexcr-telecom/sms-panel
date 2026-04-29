@@ -404,4 +404,14 @@ return [
     'no_ports_available' => 'Нет доступных портов.',
     'nav_data' => 'Данные',
     'nav_admin' => 'Администрирование',
+
+    // Port filtering
+    'all_ports' => 'Все порты',
+    'active' => 'Активен',
+    'inactive' => 'Неактивен',
+    'name' => 'Имя',
+    'email' => 'Email',
+    'last_login' => 'Последний вход',
+    'required_fields' => 'Заполните все обязательные поля',
+    'receive' => 'Получение',
 ];

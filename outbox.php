@@ -48,12 +48,42 @@ if (isset($_GET['success'])) {
 
 require_once __DIR__ . '/templates/layout.php';
 
+// Get auth and allowed ports for filtering
+$auth = Auth::getInstance();
+$allowedPortValues = null;
+$userPorts = [];
+if (!$auth->isAdmin()) {
+    $allowedPortValues = $auth->getAllowedPortFilterValues('can_send');
+    $userPorts = $auth->getAllowedPorts('can_send');
+} else {
+    $userPorts = $db->fetchAll(
+        "SELECT gp.*, g.name as gateway_name, g.type as gateway_type
+         FROM gateway_ports gp LEFT JOIN gateways g ON gp.gateway_id = g.id
+         WHERE gp.is_active = 1 ORDER BY g.name, gp.port_number"
+    );
+}
+
 // Filters
 $page = max(1, (int)($_GET['page'] ?? 1));
 $search = $_GET['search'] ?? '';
 $status = $_GET['status'] ?? '';
+$portFilter = $_GET['port_filter'] ?? '';
 
-$data = $sms->getOutbox($page, 20, $search, $status);
+// Apply port filter from dropdown
+$filterValues = $allowedPortValues;
+if ($portFilter !== '') {
+    $filterValues = [$portFilter];
+    if (is_numeric($portFilter)) {
+        $portNum = (int)$portFilter;
+        $slot = ceil($portNum / 4);
+        $slotPort = (($portNum - 1) % 4) + 1;
+        $filterValues[] = "gsm-{$slot}.{$slotPort}";
+    }
+} elseif (!$auth->isAdmin() && count($userPorts) === 1) {
+    $portFilter = (string)$userPorts[0]['port_number'];
+}
+
+$data = $sms->getOutbox($page, 20, $search, $status, $filterValues);
 
 renderHeader(__('outbox'), 'outbox');
 ?>
@@ -93,7 +123,7 @@ renderHeader(__('outbox'), 'outbox');
                     </button>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value=""><?= __('filter_status') ?></option>
                     <option value="sent" <?= $status === 'sent' ? 'selected' : '' ?>><?= __('status_sent') ?></option>
@@ -102,7 +132,21 @@ renderHeader(__('outbox'), 'outbox');
                     <option value="delivered" <?= $status === 'delivered' ? 'selected' : '' ?>><?= __('status_delivered') ?></option>
                 </select>
             </div>
-            <?php if ($search || $status): ?>
+            <div class="col-md-3">
+                <select name="port_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value=""><?= __('all_ports') ?></option>
+                    <?php foreach ($userPorts as $up):
+                        $portDisplay = Auth::formatPortDisplay($up['port_number'], $up['gateway_type'] ?? 'openvox');
+                        $selected = ($portFilter === (string)$up['port_number']) ? 'selected' : '';
+                    ?>
+                    <option value="<?= $up['port_number'] ?>" <?= $selected ?>>
+                        <?= $portDisplay ?> - <?= htmlspecialchars($up['port_name'] ?? '') ?>
+                        <?php if (!empty($up['sim_number'])): ?>(<?= $up['sim_number'] ?>)<?php endif; ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php if ($search || $status || $portFilter): ?>
             <div class="col-auto">
                 <a href="outbox.php" class="btn btn-sm btn-link"><?= __('clear_filters') ?></a>
             </div>
@@ -127,6 +171,7 @@ renderHeader(__('outbox'), 'outbox');
                     </th>
                     <th><?= __('to') ?></th>
                     <th><?= __('message') ?></th>
+                    <th><?= __('port') ?></th>
                     <th><?= __('status') ?></th>
                     <th><?= __('sent_at') ?></th>
                     <th style="width:120px"><?= __('actions') ?></th>
@@ -146,6 +191,9 @@ renderHeader(__('outbox'), 'outbox');
                         <span class="message-preview" title="<?= htmlspecialchars($msg['message']) ?>">
                             <?= htmlspecialchars(mb_substr($msg['message'], 0, 50)) ?><?= mb_strlen($msg['message']) > 50 ? '...' : '' ?>
                         </span>
+                    </td>
+                    <td>
+                        <small class="text-muted"><?= htmlspecialchars($msg['port'] ?: '-') ?></small>
                     </td>
                     <td>
                         <?php
@@ -189,7 +237,7 @@ renderHeader(__('outbox'), 'outbox');
             <?php endforeach; ?>
             <?php if (empty($data['messages'])): ?>
                 <tr>
-                    <td colspan="6" class="text-center text-muted py-5">
+                    <td colspan="7" class="text-center text-muted py-5">
                         <i class="bi bi-send fs-1 d-block mb-2"></i>
                         <?= __('no_messages') ?>
                     </td>
@@ -205,7 +253,7 @@ renderHeader(__('outbox'), 'outbox');
             <ul class="pagination pagination-sm mb-0 justify-content-center">
                 <?php for ($i = 1; $i <= $data['pages']; $i++): ?>
                 <li class="page-item <?= $i == $page ? 'active' : '' ?>">
-                    <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>&status=<?= $status ?>">
+                    <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>&status=<?= $status ?>&port_filter=<?= urlencode($portFilter) ?>">
                         <?= $i ?>
                     </a>
                 </li>

@@ -10,19 +10,49 @@ require_once __DIR__ . '/templates/layout.php';
 
 $db = Database::getInstance();
 $sms = new SMS();
+$auth = Auth::getInstance();
 
 // Get statistics
 $stats = $sms->getStats();
 
-// Recent inbox
-$recentInbox = $db->fetchAll(
-    "SELECT * FROM inbox ORDER BY received_at DESC LIMIT 5"
-);
+// Filter by user's allowed ports
+if (!$auth->isAdmin()) {
+    $recvPortValues = $auth->getAllowedPortFilterValues('can_receive');
+    $sendPortValues = $auth->getAllowedPortFilterValues('can_send');
+} else {
+    $recvPortValues = null;
+    $sendPortValues = null;
+}
 
-// Recent outbox
-$recentOutbox = $db->fetchAll(
-    "SELECT * FROM outbox ORDER BY sent_at DESC LIMIT 5"
-);
+// Recent inbox (filtered by allowed ports)
+if ($recvPortValues === null) {
+    $recentInbox = $db->fetchAll(
+        "SELECT * FROM inbox ORDER BY received_at DESC LIMIT 5"
+    );
+} elseif (!empty($recvPortValues)) {
+    $ph = implode(',', array_fill(0, count($recvPortValues), '?'));
+    $recentInbox = $db->fetchAll(
+        "SELECT * FROM inbox WHERE port IN ({$ph}) ORDER BY received_at DESC LIMIT 5",
+        $recvPortValues
+    );
+} else {
+    $recentInbox = [];
+}
+
+// Recent outbox (filtered by allowed ports)
+if ($sendPortValues === null) {
+    $recentOutbox = $db->fetchAll(
+        "SELECT * FROM outbox ORDER BY created_at DESC LIMIT 5"
+    );
+} elseif (!empty($sendPortValues)) {
+    $ph = implode(',', array_fill(0, count($sendPortValues), '?'));
+    $recentOutbox = $db->fetchAll(
+        "SELECT * FROM outbox WHERE port IN ({$ph}) ORDER BY created_at DESC LIMIT 5",
+        $sendPortValues
+    );
+} else {
+    $recentOutbox = [];
+}
 
 renderHeader(__('dashboard'), 'dashboard');
 ?>

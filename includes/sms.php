@@ -502,7 +502,7 @@ class SMS {
     /**
      * Get outbox messages
      */
-    public function getOutbox($page = 1, $perPage = 20, $search = '', $status = '') {
+    public function getOutbox($page = 1, $perPage = 20, $search = '', $status = '', $portValues = null) {
         $offset = ($page - 1) * $perPage;
         $where = '1=1';
         $params = [];
@@ -516,6 +516,15 @@ class SMS {
         if ($status) {
             $where .= " AND status = ?";
             $params[] = $status;
+        }
+
+        // Filter by allowed ports (for non-admin users)
+        if ($portValues !== null && !empty($portValues)) {
+            $placeholders = implode(',', array_fill(0, count($portValues), '?'));
+            $where .= " AND port IN ({$placeholders})";
+            $params = array_merge($params, $portValues);
+        } elseif ($portValues !== null && empty($portValues)) {
+            return ['messages' => [], 'total' => 0, 'pages' => 0, 'page' => $page];
         }
 
         $total = $this->db->fetchOne(

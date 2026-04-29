@@ -300,6 +300,66 @@ class Auth {
         return ['success' => true];
     }
     
+    /**
+     * Get port filter values as stored in inbox/outbox (gsm-X.Y for OpenVox, number for GoIP)
+     */
+    public function getAllowedPortFilterValues($permission = 'can_receive') {
+        $ports = $this->getAllowedPorts($permission);
+        $values = [];
+        foreach ($ports as $p) {
+            $portNum = (int)$p['port_number'];
+            // Always include plain number
+            $values[] = (string)$portNum;
+            // For OpenVox, also add gsm-X.Y format (this is what's stored in inbox/outbox)
+            if (($p['gateway_type'] ?? '') === 'openvox') {
+                $slot = ceil($portNum / 4);
+                $slotPort = (($portNum - 1) % 4) + 1;
+                $values[] = "gsm-{$slot}.{$slotPort}";
+            }
+        }
+        return array_unique($values);
+    }
+
+    /**
+     * Format port number for display (gsm-X.Y for OpenVox, Line N for GoIP)
+     */
+    public static function formatPortDisplay($portNumber, $gatewayType = 'openvox') {
+        $portNum = (int)$portNumber;
+        if ($gatewayType === 'openvox') {
+            $slot = ceil($portNum / 4);
+            $slotPort = (($portNum - 1) % 4) + 1;
+            return "gsm-{$slot}.{$slotPort}";
+        }
+        return "Line {$portNum}";
+    }
+
+    /**
+     * Get user default send settings
+     */
+    public function getUserDefaults() {
+        if (!$this->user) return ['gateway_id' => null, 'port_id' => null, 'port_mode' => 'specific'];
+        return [
+            'gateway_id' => $this->user['default_gateway_id'] ?? null,
+            'port_id' => $this->user['default_port_id'] ?? null,
+            'port_mode' => $this->user['default_port_mode'] ?? 'specific'
+        ];
+    }
+
+    /**
+     * Save user default send settings
+     */
+    public function saveUserDefaults($gatewayId, $portId, $portMode = 'specific') {
+        if (!$this->user) return;
+        $this->db->query(
+            "UPDATE users SET default_gateway_id = ?, default_port_id = ?, default_port_mode = ? WHERE id = ?",
+            [$gatewayId ?: null, $portId ?: null, $portMode, $this->user['id']]
+        );
+        // Update local cache
+        $this->user['default_gateway_id'] = $gatewayId ?: null;
+        $this->user['default_port_id'] = $portId ?: null;
+        $this->user['default_port_mode'] = $portMode;
+    }
+
     public function changePassword($userId, $oldPassword, $newPassword) {
         $user = $this->db->fetchOne("SELECT password FROM users WHERE id = ?", [$userId]);
         if (!$user || !password_verify($oldPassword, $user['password'])) {

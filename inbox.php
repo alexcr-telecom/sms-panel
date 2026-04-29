@@ -61,18 +61,46 @@ require_once __DIR__ . '/templates/layout.php';
 
 // Get auth and allowed ports for filtering
 $auth = Auth::getInstance();
-$allowedPortNumbers = null;
+$allowedPortValues = null;
+$userPorts = []; // For port filter dropdown
 if (!$auth->isAdmin()) {
-    $allowedPorts = $auth->getAllowedPorts('can_receive');
-    $allowedPortNumbers = array_column($allowedPorts, 'port_number');
+    $allowedPortValues = $auth->getAllowedPortFilterValues('can_receive');
+    $userPorts = $auth->getAllowedPorts('can_receive');
+} else {
+    // Admin sees all ports for the filter dropdown
+    $userPorts = $db->fetchAll(
+        "SELECT gp.*, g.name as gateway_name, g.type as gateway_type
+         FROM gateway_ports gp
+         LEFT JOIN gateways g ON gp.gateway_id = g.id
+         WHERE gp.is_active = 1
+         ORDER BY g.name, gp.port_number"
+    );
 }
 
 // Filters
 $page = max(1, (int)($_GET['page'] ?? 1));
 $search = $_GET['search'] ?? '';
 $filter = $_GET['filter'] ?? '';
+$portFilter = $_GET['port_filter'] ?? '';
 
-$data = $sms->getInbox($page, 20, $search, $filter === 'unread', $allowedPortNumbers);
+// Apply port filter from dropdown
+$filterValues = $allowedPortValues;
+if ($portFilter !== '') {
+    // User selected a specific port in the dropdown
+    $filterValues = [$portFilter];
+    // For OpenVox, also add the gsm-X.Y format
+    if (is_numeric($portFilter)) {
+        $portNum = (int)$portFilter;
+        $slot = ceil($portNum / 4);
+        $slotPort = (($portNum - 1) % 4) + 1;
+        $filterValues[] = "gsm-{$slot}.{$slotPort}";
+    }
+} elseif (!$auth->isAdmin() && count($userPorts) === 1) {
+    // Single-port user: auto-filter to their port
+    $portFilter = (string)$userPorts[0]['port_number'];
+}
+
+$data = $sms->getInbox($page, 20, $search, $filter === 'unread', $filterValues);
 
 renderHeader(__('inbox'), 'inbox');
 ?>
@@ -112,13 +140,27 @@ renderHeader(__('inbox'), 'inbox');
                     </button>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <select name="filter" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value=""><?= __('all_messages') ?></option>
                     <option value="unread" <?= $filter === 'unread' ? 'selected' : '' ?>><?= __('unread') ?></option>
                 </select>
             </div>
-            <?php if ($search || $filter): ?>
+            <div class="col-md-3">
+                <select name="port_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value=""><?= __('all_ports') ?></option>
+                    <?php foreach ($userPorts as $up):
+                        $portDisplay = Auth::formatPortDisplay($up['port_number'], $up['gateway_type'] ?? 'openvox');
+                        $selected = ($portFilter === (string)$up['port_number']) ? 'selected' : '';
+                    ?>
+                    <option value="<?= $up['port_number'] ?>" <?= $selected ?>>
+                        <?= $portDisplay ?> - <?= htmlspecialchars($up['port_name'] ?? '') ?>
+                        <?php if (!empty($up['sim_number'])): ?>(<?= $up['sim_number'] ?>)<?php endif; ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php if ($search || $filter || $portFilter): ?>
             <div class="col-auto">
                 <a href="inbox.php" class="btn btn-sm btn-link"><?= __('clear_filters') ?></a>
             </div>
@@ -227,7 +269,7 @@ renderHeader(__('inbox'), 'inbox');
             <ul class="pagination pagination-sm mb-0 justify-content-center">
                 <?php for ($i = 1; $i <= $data['pages']; $i++): ?>
                 <li class="page-item <?= $i == $page ? 'active' : '' ?>">
-                    <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>&filter=<?= $filter ?>">
+                    <a class="page-link" href="?page=<?= $i ?>&search=<?= urlencode($search) ?>&filter=<?= $filter ?>&port_filter=<?= urlencode($portFilter) ?>">
                         <?= $i ?>
                     </a>
                 </li>

@@ -405,4 +405,14 @@ return [
     'no_ports_available' => 'No ports available.',
     'nav_data' => 'Data',
     'nav_admin' => 'Administration',
+
+    // Port filtering
+    'all_ports' => 'All Ports',
+    'active' => 'Active',
+    'inactive' => 'Inactive',
+    'name' => 'Name',
+    'email' => 'Email',
+    'last_login' => 'Last Login',
+    'required_fields' => 'Please fill all required fields',
+    'receive' => 'Receive',
 ];

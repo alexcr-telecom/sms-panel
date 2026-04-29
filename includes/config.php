@@ -7,7 +7,7 @@
 // Database Configuration
 define('DB_HOST', 'localhost');
 define('DB_USER', 'root');
-define('DB_PASS', '');
+define('DB_PASS', 'mahapharata');
 define('DB_NAME', 'sms_panel');
 
 // Anti-Spam Configuration (default, can be changed in Settings)

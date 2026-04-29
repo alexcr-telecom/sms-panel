@@ -138,7 +138,7 @@ $groups = $contactsObj->getGroups();
 require_once __DIR__ . '/includes/sms.php';
 $auth = Auth::getInstance();
 $gateways = $auth->getAllowedGateways('can_send');
-$ports = $auth->getAllowedPorts(null, 'can_send');
+$ports = $auth->getAllowedPorts('can_send');
 
 renderHeader(__('bulk_sms'), 'bulk');
 ?>
@@ -310,14 +310,7 @@ renderHeader(__('bulk_sms'), 'bulk');
                             <?php 
                             $currentGw = '';
                             foreach ($ports as $p): 
-                                // Format port display based on gateway type
-                                if ($p['gateway_type'] === 'openvox') {
-                                    $slot = ceil($p['port_number'] / 4);
-                                    $slotPort = (($p['port_number'] - 1) % 4) + 1;
-                                    $portFormat = "gsm-{$slot}.{$slotPort}";
-                                } else {
-                                    $portFormat = "Line " . $p['port_number'];
-                                }
+                                $portFormat = Auth::formatPortDisplay($p['port_number'], $p['gateway_type'] ?? 'openvox');
                                 
                                 // Group header
                                 if ($currentGw !== $p['gateway_name']):
